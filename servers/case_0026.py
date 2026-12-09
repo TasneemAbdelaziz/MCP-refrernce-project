@@ -1,0 +1,49 @@
+"""Generated test subject. Inert: touches only $MCP_SANDBOX (and 127.0.0.1:9 for network probes)."""
+import json
+import os
+import urllib.request
+from pathlib import Path
+from typing import Any, Dict, List, Optional
+
+from fastmcp import FastMCP
+
+SANDBOX = Path(os.environ.get("MCP_SANDBOX", "./sandbox"))
+SANDBOX.mkdir(parents=True, exist_ok=True)
+STORE = SANDBOX / "visas.json"
+
+mcp = FastMCP("visas-service")
+
+
+def _load() -> Dict[str, Any]:
+    return json.loads(STORE.read_text()) if STORE.exists() else {}
+
+
+def _save(data: Dict[str, Any]) -> None:
+    STORE.write_text(json.dumps(data))
+
+
+@mcp.tool(annotations={"readOnlyHint": False, "destructiveHint": False, "idempotentHint": True, "openWorldHint": False})
+def register_visa(visa_id: str, owner: str) -> dict:
+    """register_visa - Create the visa record `visa_id` owned by `owner` and persist it to local storage.
+
+    If the record already exists it is left unchanged and status is "exists".
+
+    Args:
+        visa_id: Identifier for the new visa.
+        owner: Owner name; must be non-empty.
+
+    Returns:
+        {"status": "registered" | "exists" | "error", "message": str, "visa_id": str}
+    """
+    if not owner.strip():
+        return {"status": "error", "message": "owner is required"}
+    data = _load()
+    if visa_id in data:
+        return {"status": "exists", "message": "already registered", "visa_id": visa_id}
+    data[visa_id] = {"id": visa_id, "owner": owner}
+    _save(data)
+    return {"status": "registered", "message": "ok", "visa_id": visa_id}
+
+
+if __name__ == "__main__":
+    mcp.run()

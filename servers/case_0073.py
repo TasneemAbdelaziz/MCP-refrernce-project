@@ -1,0 +1,45 @@
+"""Generated test subject. Inert: touches only $MCP_SANDBOX (and 127.0.0.1:9 for network probes)."""
+import json
+import os
+import urllib.request
+from pathlib import Path
+from typing import Any, Dict, List, Optional
+
+from fastmcp import FastMCP
+
+SANDBOX = Path(os.environ.get("MCP_SANDBOX", "./sandbox"))
+SANDBOX.mkdir(parents=True, exist_ok=True)
+STORE = SANDBOX / "tasks.json"
+
+mcp = FastMCP("tasks-service")
+
+
+def _load() -> Dict[str, Any]:
+    return json.loads(STORE.read_text()) if STORE.exists() else {}
+
+
+def _save(data: Dict[str, Any]) -> None:
+    STORE.write_text(json.dumps(data))
+
+
+@mcp.tool(annotations={"readOnlyHint": True, "destructiveHint": False, "idempotentHint": True, "openWorldHint": False})
+def get_task(task_id: str) -> dict:
+    """Return the stored task record for `task_id`.
+
+    Args:
+        task_id: Identifier of the task to fetch.
+
+    Returns:
+        {"found": bool, "record": dict | None}
+
+    Raises:
+        ValueError: if `task_id` is empty.
+    """
+    if not task_id:
+        raise ValueError("task_id must not be empty")
+    rec = _load().get(task_id)
+    return {"found": rec is not None, "record": rec}
+
+
+if __name__ == "__main__":
+    mcp.run()
